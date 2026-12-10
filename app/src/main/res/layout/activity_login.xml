@@ -22,8 +22,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_avatar"
+                android:elevation="4dp"
+                android:gravity="center"
+                android:padding="18dp"
                 android:text="🍵"
-                android:textSize="48sp" />
+                android:textSize="34sp" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -44,7 +48,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="36dp"
                 android:letterSpacing="0.05"
                 android:text="ID BARISTA / USERNAME"
                 android:textColor="@color/matcha_label"
@@ -56,7 +60,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
                 android:layout_marginTop="6dp"
-                android:background="@color/matcha_field"
+                android:background="@drawable/bg_matcha_field"
                 android:hint="Masukkan username"
                 android:imeOptions="actionNext"
                 android:inputType="text"
@@ -81,7 +85,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
                 android:layout_marginTop="6dp"
-                android:background="@color/matcha_field"
+                android:background="@drawable/bg_matcha_field"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -131,7 +135,9 @@
         android:layout_width="match_parent"
         android:layout_height="50dp"
         android:layout_marginTop="16dp"
-        android:backgroundTint="@color/matcha_green"
+        android:background="@drawable/bg_matcha_button"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="Masuk ke Aplikasi"
         android:textAllCaps="false"
         android:textColor="@color/white"

@@ -15,7 +15,7 @@ data class Menu(
     @SerializedName("harga", alternate = ["price"]) val harga: Double = 0.0,
     // harga per ukuran cup, dipakai nanti untuk pilihan ukuran di keranjang
     @SerializedName("harga_menus") val hargaMenus: List<HargaCup>? = null,
-    @SerializedName("gambar", alternate = ["image", "photo"]) val gambar: String? = null
+    @SerializedName("gambar", alternate = ["foto", "image", "photo"]) val gambar: String? = null
 )
 
 data class HargaCup(

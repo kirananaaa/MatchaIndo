@@ -20,6 +20,16 @@ data class DetailTransaksiRequest(
 )
 
 data class TransaksiResponse(
-    val success: Boolean,
-    val message: String
+    val success: Boolean = true,
+    val message: String? = null,
+    @SerializedName("data") val data: TransaksiDataResult? = null
+)
+
+data class TransaksiDataResult(
+    @SerializedName("id_transaksi") val idTransaksi: Int? = null,
+    @SerializedName("order_id") val orderId: String? = null,
+    @SerializedName("redirect_url") val redirectUrl: String? = null,
+    @SerializedName("total_bayar") val totalBayar: Double? = null,
+    @SerializedName("metode_bayar") val metodeBayar: String? = null,
+    val kembalian: Double? = null
 )

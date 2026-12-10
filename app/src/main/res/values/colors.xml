@@ -26,4 +26,8 @@
     <color name="online_bg">#E3F1E2</color>
     <color name="online_text">#2E7D32</color>
     <color name="badge_nonaktif">#8A8A8A</color>
+    <color name="matcha_surface">#FFFFFE</color>
+    <color name="matcha_border">#E8DECC</color>
+    <color name="matcha_soft_green">#E8F1E6</color>
+    <color name="matcha_orange">#D84315</color>
 </resources>

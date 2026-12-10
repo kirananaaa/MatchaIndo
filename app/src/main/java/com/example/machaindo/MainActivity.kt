@@ -105,6 +105,18 @@ class MainActivity : AppCompatActivity() {
         binding.btnAbsensiShortcut.setOnClickListener {
             startActivity(Intent(this, AbsensiActivity::class.java))
         }
+        binding.btnPttDashboard.setOnClickListener {
+            startActivity(Intent(this, PttDashboardActivity::class.java))
+        }
+        binding.btnPttTransaction.setOnClickListener {
+            startActivity(Intent(this, TransactionActivity::class.java))
+        }
+        binding.btnPttStock.setOnClickListener {
+            startActivity(Intent(this, CupStockActivity::class.java))
+        }
+        binding.btnPttHistory.setOnClickListener {
+            startActivity(Intent(this, TransactionHistoryActivity::class.java))
+        }
 
         // Bottom Nav
         binding.navKasir.setOnClickListener { /* Already here */ }

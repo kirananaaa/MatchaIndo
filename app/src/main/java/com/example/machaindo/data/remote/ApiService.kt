@@ -9,12 +9,23 @@ import com.example.machaindo.data.model.StokResponse
 import com.example.machaindo.data.model.UserDto
 import com.example.machaindo.data.model.TransaksiRequest
 import com.example.machaindo.data.model.TransaksiResponse
+import com.example.machaindo.data.model.CupStockResponse
+import com.example.machaindo.data.model.StockResponse
+import com.example.machaindo.data.model.UpdateStockRequest
+import com.example.machaindo.data.model.UpdateStockResponse
+import com.example.machaindo.data.model.CheckoutRequest
+import com.example.machaindo.data.model.CheckoutResponse
+import com.example.machaindo.data.model.PaymentStatusResponse
+import com.example.machaindo.data.model.TransactionHistoryResponse
+import com.example.machaindo.data.model.MobileDashboardResponse
 import com.google.gson.JsonElement
 import retrofit2.http.GET
 import retrofit2.Response
 import retrofit2.http.Query
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
 
 interface ApiService {
     @GET("menus")
@@ -54,4 +65,29 @@ interface ApiService {
 
     @POST("absensi/pulang")
     suspend fun absenPulang(@Body body: AbsensiRequest): AbsensiResponse
+
+    // PTT checkout, Midtrans QRIS, dashboard, and branch/cup stock
+    @GET("stok/cup")
+    suspend fun getCupStocks(): CupStockResponse
+
+    @GET("stok")
+    suspend fun getBranchStocks(): StockResponse
+
+    @PUT("stok/{bahan}")
+    suspend fun updateBranchStock(
+        @Path("bahan") idBahan: Int,
+        @Body body: UpdateStockRequest
+    ): UpdateStockResponse
+
+    @POST("transaksi/checkout")
+    suspend fun checkout(@Body body: CheckoutRequest): CheckoutResponse
+
+    @GET("transaksi/dashboard")
+    suspend fun getDashboard(): MobileDashboardResponse
+
+    @GET("transaksi/payment-status/{orderId}")
+    suspend fun getPaymentStatus(@Path("orderId") orderId: String): PaymentStatusResponse
+
+    @GET("transaksi/riwayat")
+    suspend fun getTransactionHistory(): TransactionHistoryResponse
 }

@@ -105,7 +105,7 @@ class MenuViewModel : ViewModel() {
                                 ?.asDouble
                             ?: 0.0
 
-                        val rawGambar = listOf("gambar", "image", "photo")
+                        val rawGambar = listOf("gambar", "foto", "image", "photo")
                             .firstNotNullOfOrNull { key ->
                                 item.get(key)?.takeUnless { it.isJsonNull }?.asString
                             }

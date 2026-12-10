@@ -44,6 +44,11 @@
         <activity android:name=".ui.stok.StokActivity" />
         <activity android:name=".ui.riwayat.RiwayatActivity" />
         <activity android:name=".ui.rekonsiliasi.RekonsiliasiActivity" />
+        <activity android:name=".PttDashboardActivity" />
+        <activity android:name=".TransactionActivity" />
+        <activity android:name=".TransactionHistoryActivity" />
+        <activity android:name=".CupStockActivity" />
+        <activity android:name=".PaymentWebViewActivity" />
 
         <!-- Tambahan Service Firebase -->
         <service

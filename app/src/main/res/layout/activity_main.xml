@@ -75,6 +75,50 @@
             app:tint="@color/green_dark" />
 
         <ImageView
+            android:id="@+id/btnPttDashboard"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Dashboard penjualan PTT"
+            android:padding="7dp"
+            android:src="@android:drawable/ic_menu_sort_by_size"
+            app:tint="@color/green_dark" />
+
+        <ImageView
+            android:id="@+id/btnPttTransaction"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Transaksi QRIS PTT"
+            android:padding="7dp"
+            android:src="@android:drawable/ic_menu_send"
+            app:tint="@color/green_dark" />
+
+        <ImageView
+            android:id="@+id/btnPttStock"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Stok cabang dan cup PTT"
+            android:padding="7dp"
+            android:src="@android:drawable/ic_menu_agenda"
+            app:tint="@color/green_dark" />
+
+        <ImageView
+            android:id="@+id/btnPttHistory"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Riwayat transaksi PTT"
+            android:padding="7dp"
+            android:src="@android:drawable/ic_menu_recent_history"
+            app:tint="@color/green_dark" />
+
+        <ImageView
             android:id="@+id/btnLogout"
             android:layout_width="36dp"
             android:layout_height="36dp"

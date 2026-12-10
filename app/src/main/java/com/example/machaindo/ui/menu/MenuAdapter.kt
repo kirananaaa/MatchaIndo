@@ -24,21 +24,22 @@ class MenuAdapter(
         with(holder.b) {
             tvNama.text = menu.namaMenu
             tvHarga.text = String.format("IDR %,.0f", menu.harga).replace(',', '.')
+            tvKategori.text = menu.kategori
             tvNonaktif.isVisible = !menu.isAktif
             tvInitial.text = menu.namaMenu.firstOrNull()?.uppercase() ?: "?"
             tvInitial.isVisible = true
 
             if (!menu.gambar.isNullOrEmpty()) {
-                ivMenu.isVisible = true
-                ivMenu.load(menu.gambar) {
+                ivFoto.isVisible = true
+                ivFoto.load(menu.gambar) {
                     crossfade(true)
                     listener(
                         onSuccess = { _, _ -> tvInitial.isVisible = false },
-                        onError = { _, _ -> ivMenu.isVisible = false }
+                        onError = { _, _ -> ivFoto.isVisible = false }
                     )
                 }
             } else {
-                ivMenu.isVisible = false
+                ivFoto.isVisible = false
             }
 
             root.alpha = if (menu.isAktif) 1f else 0.55f
