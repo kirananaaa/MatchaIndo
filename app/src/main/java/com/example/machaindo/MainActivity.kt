@@ -38,6 +38,7 @@ import com.example.machaindo.data.model.TransaksiRequest
 import com.example.machaindo.data.remote.RetrofitClient
 import com.example.machaindo.databinding.ActivityMainBinding
 import com.example.machaindo.ui.absensi.AbsensiActivity
+import com.example.machaindo.ui.absensi.LokasiCabangActivity
 import com.example.machaindo.ui.menu.MenuAdapter
 import com.example.machaindo.ui.menu.MenuUiState
 import com.example.machaindo.ui.menu.MenuViewModel
@@ -102,8 +103,8 @@ class MainActivity : AppCompatActivity() {
         binding.rvMenu.layoutManager = GridLayoutManager(this, 2)
         binding.rvMenu.adapter = adapter
         binding.btnLogout.setOnClickListener { confirmLogout() }
-        binding.btnAbsensiShortcut.setOnClickListener {
-            startActivity(Intent(this, AbsensiActivity::class.java))
+        binding.btnMapOsmHeader.setOnClickListener {
+            startActivity(Intent(this, LokasiCabangActivity::class.java))
         }
         binding.btnPttDashboard.setOnClickListener {
             startActivity(Intent(this, PttDashboardActivity::class.java))
@@ -123,8 +124,8 @@ class MainActivity : AppCompatActivity() {
         binding.navStok.setOnClickListener {
             startActivity(Intent(this, StokActivity::class.java))
         }
-        binding.navRiwayat.setOnClickListener {
-            startActivity(Intent(this, RiwayatActivity::class.java))
+        binding.navAbsensi.setOnClickListener {
+            startActivity(Intent(this, AbsensiActivity::class.java))
         }
         binding.navLogout.setOnClickListener { confirmLogout() }
 

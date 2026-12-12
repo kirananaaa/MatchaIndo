@@ -4,7 +4,8 @@ import com.google.gson.annotations.SerializedName
 
 data class AbsensiRequest(
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val foto_base64: String? = null
 )
 
 data class AbsensiResponse(

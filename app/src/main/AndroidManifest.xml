@@ -9,6 +9,8 @@
     <!-- Izin Lokasi untuk Absensi GPS -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -40,6 +42,8 @@
 
         <!-- Tambahan Activity Baru -->
         <activity android:name=".ui.absensi.AbsensiActivity" />
+        <activity android:name=".ui.absensi.CameraAbsensiActivity" />
+        <activity android:name=".ui.absensi.LokasiCabangActivity" />
         <activity android:name=".ui.rekap.RekapActivity" />
         <activity android:name=".ui.stok.StokActivity" />
         <activity android:name=".ui.riwayat.RiwayatActivity" />
