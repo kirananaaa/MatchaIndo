@@ -12,8 +12,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.machaindo.MainActivity
 import com.example.machaindo.R
+import com.example.machaindo.CupStockActivity
+import com.example.machaindo.ui.stok.StokActivity
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -38,14 +41,16 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["title"] ?: "Pemberitahuan Baru"
         val body = remoteMessage.notification?.body
             ?: remoteMessage.data["body"] ?: ""
-        sendNotification(title, body)
+        sendNotification(title, body, remoteMessage.data)
     }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        FirebaseMessaging.getInstance().subscribeToTopic("menu_update")
+        FirebaseMessaging.getInstance().subscribeToTopic("stok_update")
     }
 
-    private fun sendNotification(title: String, messageBody: String) {
+    private fun sendNotification(title: String, messageBody: String, data: Map<String, String> = emptyMap()) {
         // Android 13+ : tanpa izin POST_NOTIFICATIONS notifikasi tidak akan tampil
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -54,7 +59,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         ensureChannel(this)
 
-        val intent = Intent(this, MainActivity::class.java).apply {
+        val destination = when (data["type"]) {
+            "stok_cup" -> CupStockActivity::class.java
+            "stok" -> StokActivity::class.java
+            else -> MainActivity::class.java
+        }
+        val intent = Intent(this, destination).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val pendingIntent = PendingIntent.getActivity(

@@ -47,6 +47,7 @@ import com.example.machaindo.ui.absensi.LokasiCabangActivity
 import com.example.machaindo.ui.menu.MenuAdapter
 import com.example.machaindo.ui.menu.MenuUiState
 import com.example.machaindo.ui.menu.MenuViewModel
+import com.example.machaindo.service.MyFirebaseMessagingService
 import com.example.machaindo.ui.riwayat.RiwayatActivity
 import com.example.machaindo.ui.stok.StokActivity
 import com.google.android.material.chip.Chip
@@ -172,6 +173,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupNotifications() {
+        MyFirebaseMessagingService.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID, "Notifikasi Sistem",
