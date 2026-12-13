@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
@@ -496,9 +497,12 @@ class TransactionActivity : ComponentActivity() {
                         .show()
                 }
             } catch (error: HttpException) {
+                val rawError = error.response()?.errorBody()?.string()
+                Log.e("TransactionActivity", "Checkout HTTP error ${error.code()}: $rawError")
+                val detailMsg = rawError?.takeIf { it.isNotBlank() } ?: "Periksa stok cup dan pembayaran."
                 Toast.makeText(
                     this@TransactionActivity,
-                    "Checkout gagal (${error.code()}). Periksa stok cup dan pembayaran.",
+                    "Checkout gagal (${error.code()}): $detailMsg",
                     Toast.LENGTH_LONG
                 ).show()
             } catch (error: Exception) {

@@ -78,14 +78,12 @@ class LoginActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val res = RetrofitClient.api.login(LoginRequest(username, password))
-                val token = res.token?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("Respons login tidak berisi token.")
-                val user = res.user
-                    ?: throw IllegalStateException("Respons login tidak berisi data pengguna.")
+                val token = res.token?.takeIf {it.isNotBlank()} ?: throw IllegalStateException("Respons login tidak berisi token.")
+                val user = res.user ?: throw IllegalStateException("Respons login tidak berisi data pengguna.")
                 TokenManager.token = token
                 TokenManager.idUser = user.idUser
                 TokenManager.nama = user.nama ?: user.username ?: "Barista"
-                TokenManager.role = user.role ?: "barista"
+                TokenManager.role = user.role ?: "Barista"
                 TokenManager.idCabang = user.idCabang ?: -1
                 TokenManager.namaCabang = user.namaCabang
 
