@@ -508,6 +508,7 @@ class MainActivity : AppCompatActivity() {
             val method = if (isTunai) "tunai" else "qris"
             val paymentLabel = if (isTunai) "Tunai (Cash)" else "QRIS Scan"
             val trxId = "#KK-${(1000000..9999999).random()}"
+            val waktuRequest = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             val timeNow = android.text.format.DateFormat.format(
                 "dd MMM yyyy, HH:mm",
                 java.util.Date()
@@ -519,6 +520,7 @@ class MainActivity : AppCompatActivity() {
                 totalBayar = totalAmount,
                 metodeBayar = method,
                 uangDiterima = if (isTunai) received else null,
+                waktuTransaksi = waktuRequest,
                 items = cartItems.map { item ->
                     DetailTransaksiRequest(
                         idMenu = item.menu.idMenu.toLong(),

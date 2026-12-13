@@ -42,6 +42,9 @@ import retrofit2.HttpException
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class AbsensiActivity : AppCompatActivity() {
 
@@ -173,6 +176,8 @@ class AbsensiActivity : AppCompatActivity() {
         setLoading(true)
         tampilkan("Mengirim absensi dan foto ke server...", error = false)
 
+        val waktuNow = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+
         fusedLocationClient
             .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
             .addOnSuccessListener { _ ->
@@ -181,7 +186,7 @@ class AbsensiActivity : AppCompatActivity() {
                         val branchLat = s.cabang?.latitude ?: -7.8325
                         val branchLon = s.cabang?.longitude ?: 112.0150
                         val fotoBase64 = encodePhotoToBase64(photoPath)
-                        val body = AbsensiRequest(branchLat, branchLon, fotoBase64)
+                        val body = AbsensiRequest(branchLat, branchLon, fotoBase64, waktu = waktuNow, waktuAbsen = waktuNow, jam = waktuNow)
 
                         val res = if (!s.sudahMasuk) RetrofitClient.api.absenMasuk(body)
                         else RetrofitClient.api.absenPulang(body)
@@ -204,7 +209,7 @@ class AbsensiActivity : AppCompatActivity() {
                         val branchLat = s.cabang?.latitude ?: -7.8325
                         val branchLon = s.cabang?.longitude ?: 112.0150
                         val fotoBase64 = encodePhotoToBase64(photoPath)
-                        val body = AbsensiRequest(branchLat, branchLon, fotoBase64)
+                        val body = AbsensiRequest(branchLat, branchLon, fotoBase64, waktu = waktuNow, waktuAbsen = waktuNow, jam = waktuNow)
 
                         val res = if (!s.sudahMasuk) RetrofitClient.api.absenMasuk(body)
                         else RetrofitClient.api.absenPulang(body)

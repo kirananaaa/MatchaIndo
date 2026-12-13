@@ -5,7 +5,10 @@ import com.google.gson.annotations.SerializedName
 data class AbsensiRequest(
     val latitude: Double,
     val longitude: Double,
-    val foto_base64: String? = null
+    val foto_base64: String? = null,
+    val waktu: String? = null,
+    @SerializedName("waktu_absen") val waktuAbsen: String? = null,
+    val jam: String? = null
 )
 
 data class AbsensiResponse(

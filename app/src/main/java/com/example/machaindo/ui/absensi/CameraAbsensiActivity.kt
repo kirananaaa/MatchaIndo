@@ -6,9 +6,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -27,9 +31,17 @@ class CameraAbsensiActivity : AppCompatActivity() {
 
     private lateinit var viewFinder: PreviewView
     private lateinit var btnCapture: Button
+    private lateinit var tvDetectionResult: TextView
+    private lateinit var overlayView: OverlayView
+
     private var imageCapture: ImageCapture? = null
     private lateinit var cameraExecutor: ExecutorService
     private var useFront = true
+
+    private lateinit var baristaClassifier: BaristaClassifier
+    private var lastAnalyzedTimestamp = 0L
+    private var currentDetectedBarista = "Belum terdeteksi"
+    private var currentConfidence = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +51,11 @@ class CameraAbsensiActivity : AppCompatActivity() {
 
         viewFinder = findViewById(R.id.viewFinder)
         btnCapture = findViewById(R.id.btnCapture)
+        tvDetectionResult = findViewById(R.id.tvDetectionResult)
+        overlayView = findViewById(R.id.overlayView)
+
         cameraExecutor = Executors.newSingleThreadExecutor()
+        baristaClassifier = BaristaClassifier(this)
 
         if (allPermissionsGranted()) {
             startCamera()
@@ -63,17 +79,52 @@ class CameraAbsensiActivity : AppCompatActivity() {
             }
 
             imageCapture = ImageCapture.Builder().build()
+
+            val imageAnalysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+
+            imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                processImageProxy(imageProxy)
+            }
+
             val cameraSelector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
 
             try {
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
-                    this, cameraSelector, preview, imageCapture
+                    this, cameraSelector, preview, imageCapture, imageAnalysis
                 )
             } catch (exc: Exception) {
                 Toast.makeText(this, "Gagal memulai kamera: ${exc.message}", Toast.LENGTH_SHORT).show()
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    @OptIn(ExperimentalGetImage::class)
+    private fun processImageProxy(imageProxy: androidx.camera.core.ImageProxy) {
+        val currentTimestamp = System.currentTimeMillis()
+        // Throttle setiap 300ms agar performa optimal
+        if (currentTimestamp - lastAnalyzedTimestamp >= 300) {
+            val bitmap = imageProxy.toBitmap()
+            if (bitmap != null) {
+                val recognition = baristaClassifier.classify(bitmap)
+                if (recognition != null) {
+                    currentDetectedBarista = recognition.label
+                    currentConfidence = recognition.confidence
+                    val confPercent = (recognition.confidence * 100).toInt()
+                    val displayText = "Barista: ${recognition.label} ($confPercent%)"
+
+                    runOnUiThread {
+                        tvDetectionResult.text = displayText
+                        overlayView.detectedLabel = displayText
+                    }
+                }
+            }
+            lastAnalyzedTimestamp = currentTimestamp
+        }
+        imageProxy.close()
     }
 
     private fun takePhoto() {
@@ -95,14 +146,16 @@ class CameraAbsensiActivity : AppCompatActivity() {
                 }
 
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    val confPercent = (currentConfidence * 100).toInt()
                     AlertDialog.Builder(this@CameraAbsensiActivity)
-                        .setTitle("Verifikasi Foto Absensi")
-                        .setMessage("Foto selfie berhasil diambil. Apakah Anda ingin melanjutkan absensi dengan foto ini?")
-                        .setNegativeButton("🔄 Ambil Foto Ulang", null)
-                        .setPositiveButton("✔ Absen Sekarang") { _, _ ->
-                            Toast.makeText(baseContext, "Foto Absensi Terverifikasi!", Toast.LENGTH_SHORT).show()
+                        .setTitle("Konfirmasi Absensi Barista")
+                        .setMessage("Barista Terdeteksi: $currentDetectedBarista ($confPercent%).\n\nApakah Anda ingin melanjutkan absensi dengan foto ini?")
+                        .setNegativeButton("🔄 Ambil Ulang", null)
+                        .setPositiveButton("✔ Ya, Absen Sekarang") { _, _ ->
+                            Toast.makeText(baseContext, "Absensi diverifikasi untuk $currentDetectedBarista!", Toast.LENGTH_SHORT).show()
                             val resultIntent = Intent().apply {
                                 putExtra("photo_path", photoFile.absolutePath)
+                                putExtra("barista_name", currentDetectedBarista)
                             }
                             setResult(RESULT_OK, resultIntent)
                             finish()
@@ -115,6 +168,7 @@ class CameraAbsensiActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        baristaClassifier.close()
         cameraExecutor.shutdown()
     }
 }
