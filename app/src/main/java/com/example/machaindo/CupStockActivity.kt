@@ -30,7 +30,7 @@ class CupStockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCupStockBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_stock)
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_stok)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnRefresh.setOnClickListener { loadStocks() }
         loadStocks()

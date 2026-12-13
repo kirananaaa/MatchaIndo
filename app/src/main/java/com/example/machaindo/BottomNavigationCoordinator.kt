@@ -9,10 +9,10 @@ object BottomNavigationCoordinator {
         navigation.selectedItemId = selectedItemId
         navigation.setOnItemSelectedListener { item ->
             val destination = when (item.itemId) {
-                R.id.nav_dashboard -> PttDashboardActivity::class.java
-                R.id.nav_transaction -> TransactionActivity::class.java
-                R.id.nav_history -> TransactionHistoryActivity::class.java
-                R.id.nav_stock -> CupStockActivity::class.java
+                R.id.nav_kasir -> MainActivity::class.java
+                R.id.nav_stok -> CupStockActivity::class.java
+                R.id.nav_riwayat -> TransactionHistoryActivity::class.java
+                R.id.nav_absensi -> com.example.machaindo.ui.absensi.AbsensiActivity::class.java
                 else -> return@setOnItemSelectedListener false
             }
             if (destination != activity::class.java) {

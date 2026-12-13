@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -33,8 +35,11 @@ import com.example.machaindo.data.local.TransactionRepository
 import com.example.machaindo.data.local.TransactionSyncRepository
 import com.example.machaindo.data.local.TransactionSyncResult
 import com.example.machaindo.data.model.DetailTransaksiRequest
+import com.example.machaindo.data.model.CheckoutItem
+import com.example.machaindo.data.model.CheckoutRequest
 import com.example.machaindo.data.model.Menu
 import com.example.machaindo.data.model.TransaksiRequest
+import com.example.machaindo.util.TransactionEncryption
 import com.example.machaindo.data.remote.RetrofitClient
 import com.example.machaindo.databinding.ActivityMainBinding
 import com.example.machaindo.ui.absensi.AbsensiActivity
@@ -52,6 +57,8 @@ import kotlinx.coroutines.launch
 private data class CheckoutCartItem(
     val menu: Menu,
     val cupId: Int,
+    val cupName: String,
+    val volumeMl: Int?,
     val unitPrice: Double,
     var quantity: Int = 1
 )
@@ -74,6 +81,20 @@ class MainActivity : AppCompatActivity() {
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             Log.d(TAG, "Izin notifikasi diberikan: $granted")
+        }
+
+    private val paymentLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                cartItems.clear()
+                binding.layoutCart.isVisible = false
+                updateCartUI()
+                AlertDialog.Builder(this)
+                    .setTitle("Pembayaran Berhasil!")
+                    .setMessage("Pembayaran QRIS berhasil dan pesanan selesai.")
+                    .setPositiveButton("Selesai", null)
+                    .show()
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             addToCart(menu)
         }
 
-        binding.rvMenu.layoutManager = GridLayoutManager(this, 2)
+        binding.rvMenu.layoutManager = GridLayoutManager(this, menuSpanCount())
         binding.rvMenu.adapter = adapter
         binding.btnLogout.setOnClickListener { confirmLogout() }
         binding.btnMapOsmHeader.setOnClickListener {
@@ -119,36 +140,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, TransactionHistoryActivity::class.java))
         }
 
-        // Bottom Nav
-        binding.navKasir.setOnClickListener { /* Already here */ }
-        binding.navStok.setOnClickListener {
-            startActivity(Intent(this, StokActivity::class.java))
-        }
-        binding.navAbsensi.setOnClickListener {
-            startActivity(Intent(this, AbsensiActivity::class.java))
-        }
-        binding.navLogout.setOnClickListener { confirmLogout() }
-
-        // Cart Actions
-        binding.btnPlus.setOnClickListener {
-            cartItems.lastOrNull()?.let { item ->
-                item.quantity++
-                updateCartUI()
-            }
-        }
-        binding.btnMin.setOnClickListener {
-            cartItems.lastOrNull()?.let { item ->
-                item.quantity--
-                if (item.quantity <= 0) cartItems.remove(item)
-                if (cartItems.isEmpty()) {
-                    binding.layoutCart.isVisible = false
-                } else {
-                    updateCartUI()
-                }
-            }
-        }
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_kasir)
         binding.btnCheckout.setOnClickListener {
             showPaymentDialog()
+        }
+        binding.layoutCart.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateMenuScrollPadding()
         }
 
         lifecycleScope.launch {
@@ -163,6 +160,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.loadMenus()
+    }
+
+    private fun menuSpanCount(): Int {
+        val widthDp = resources.configuration.screenWidthDp
+        return when {
+            widthDp >= 720 -> 4
+            widthDp >= 600 -> 3
+            else -> 2
+        }
     }
 
     private fun setupNotifications() {
@@ -194,131 +200,302 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addToCart(menu: Menu) {
-        val selectedCup = menu.hargaMenus?.minByOrNull { it.harga }
-        if (selectedCup == null) {
+        val variants = menu.hargaMenus.orEmpty()
+        if (variants.isEmpty()) {
             Toast.makeText(this, "Harga menu belum tersedia.", Toast.LENGTH_SHORT).show()
             return
         }
-
-        val existingItem = cartItems.firstOrNull {
-            it.menu.idMenu == menu.idMenu && it.cupId == selectedCup.idCup
-        }
-        if (existingItem != null) {
-            existingItem.quantity++
-        } else {
-            cartItems.add(CheckoutCartItem(menu, selectedCup.idCup, selectedCup.harga))
-        }
-        updateCartUI()
-        binding.layoutCart.isVisible = true
+        val labels = variants.map {
+            "${it.namaCup ?: "Cup"} (${it.volumeMl ?: 0} ml) - Rp ${String.format("%,.0f", it.harga).replace(',', '.')}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(menu.namaMenu)
+            .setItems(labels) { _, index ->
+                variants.getOrNull(index)?.let { selectedCup ->
+                    val existingItem = cartItems.firstOrNull {
+                        it.menu.idMenu == menu.idMenu && it.cupId == selectedCup.idCup
+                    }
+                    if (existingItem != null) {
+                        existingItem.quantity++
+                    } else {
+                        cartItems.add(
+                            CheckoutCartItem(
+                                menu,
+                                selectedCup.idCup,
+                                selectedCup.namaCup ?: "Cup",
+                                selectedCup.volumeMl,
+                                selectedCup.harga
+                            )
+                        )
+                    }
+                    updateCartUI()
+                    binding.layoutCart.isVisible = true
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun updateCartUI() {
         val subtotal = cartItems.sumOf { it.unitPrice * it.quantity }
-        val discount = 4000.0
-        val total = if (subtotal > discount) subtotal - discount else 0.0
+        val total = subtotal
         val totalQuantity = cartItems.sumOf { it.quantity }
 
-        binding.tvCartItemName.text = cartItems.joinToString("\n") {
-            "${it.quantity}x ${it.menu.namaMenu}"
-        }
-        binding.tvQty.text = (cartItems.lastOrNull()?.quantity ?: 0).toString()
+        binding.llCartItems.removeAllViews()
         binding.tvCartCount.text = "$totalQuantity Item"
-        binding.tvCartItemPrice.text = String.format("%,.0f", subtotal).replace(',', '.')
-        binding.tvSubtotal.text = String.format("IDR %,.0f", subtotal).replace(',', '.')
-        binding.tvTotal.text = String.format("IDR %,.0f", total).replace(',', '.')
+
+        cartItems.forEachIndexed { index, item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val name = TextView(this).apply {
+                text = item.menu.namaMenu
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                textSize = 14f
+                setTextColor(getColor(R.color.white))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val price = TextView(this).apply {
+                text = "Rp ${String.format("%,.0f", item.unitPrice * item.quantity).replace(',', '.')}"
+                textSize = 14f
+                setTextColor(getColor(R.color.white))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            titleRow.addView(name)
+            titleRow.addView(price)
+            row.addView(titleRow)
+
+            val detailsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            val cupName = TextView(this).apply {
+                text = "${item.cupName} · ${item.volumeMl ?: 0} ml"
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                textSize = 12f
+                setTextColor(0xFFD6E2D3.toInt())
+            }
+            val minus = createCartButton("−") {
+                if (item.quantity > 1) {
+                    item.quantity--
+                } else {
+                    cartItems.remove(item)
+                    if (cartItems.isEmpty()) binding.layoutCart.isVisible = false
+                }
+                updateCartUI()
+            }
+            val quantity = TextView(this).apply {
+                text = item.quantity.toString()
+                gravity = Gravity.CENTER
+                minimumWidth = dp(32)
+                textSize = 13f
+                setTextColor(getColor(R.color.white))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val plus = createCartButton("+") {
+                item.quantity++
+                updateCartUI()
+            }
+            val remove = TextView(this).apply {
+                text = "Hapus"
+                setPadding(dp(8), dp(8), 0, dp(8))
+                textSize = 11f
+                setTextColor(getColor(R.color.white))
+                setOnClickListener {
+                    cartItems.remove(item)
+                    if (cartItems.isEmpty()) binding.layoutCart.isVisible = false else updateCartUI()
+                }
+            }
+            detailsRow.addView(cupName)
+            detailsRow.addView(minus)
+            detailsRow.addView(quantity)
+            detailsRow.addView(plus)
+            detailsRow.addView(remove)
+            row.addView(detailsRow)
+            binding.llCartItems.addView(row)
+
+            if (index < cartItems.lastIndex) {
+                binding.llCartItems.addView(android.view.View(this).apply {
+                    setBackgroundColor(0xFF66806A.toInt())
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+            }
+        }
+
+        binding.scrollCartItems.layoutParams =
+            binding.scrollCartItems.layoutParams.apply {
+                height = minOf(cartItems.size * dp(76), dp(160)).coerceAtLeast(dp(76))
+            }
+        binding.tvTotal.text = "Rp ${String.format("%,.0f", total).replace(',', '.')}"
+        binding.layoutCart.isVisible = cartItems.isNotEmpty()
+        binding.layoutCart.post { updateMenuScrollPadding() }
     }
 
+    private fun updateMenuScrollPadding() {
+        val basePadding = dp(10)
+        val bottomPadding = if (binding.layoutCart.isVisible) {
+            binding.layoutCart.height + dp(12)
+        } else {
+            basePadding
+        }
+        binding.rvMenu.setPadding(basePadding, basePadding, basePadding, bottomPadding)
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun createCartButton(label: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                setMargins(dp(4), 0, dp(4), 0)
+            }
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_cart_stepper)
+            setTextColor(getColor(R.color.white))
+            textSize = 18f
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+
     private fun showPaymentDialog() {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_payment, null)
+        if (cartItems.isEmpty()) {
+            showCheckoutValidationError("Keranjang masih kosong.")
+            return
+        }
+
+        val dialogView = layoutInflater.inflate(R.layout.dialog_cash_payment, null)
         val dialog = AlertDialog.Builder(this)
             .setView(dialogView)
             .create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
 
-        val tvTotal = dialogView.findViewById<TextView>(R.id.tvDialogTotal)
-        val btnTunai = dialogView.findViewById<Button>(R.id.btnTabTunai)
-        val btnQris = dialogView.findViewById<Button>(R.id.btnTabQris)
-        val layoutTunai = dialogView.findViewById<LinearLayout>(R.id.layoutTunai)
-        val layoutQris = dialogView.findViewById<LinearLayout>(R.id.layoutQris)
-        val etUangDiterima = dialogView.findViewById<EditText>(R.id.etUangDiterima)
-        val tvKembalian = dialogView.findViewById<TextView>(R.id.tvKembalian)
-        val btnPas = dialogView.findViewById<Button>(R.id.btnPas)
-        val btn50k = dialogView.findViewById<Button>(R.id.btn50k)
-        val btn100k = dialogView.findViewById<Button>(R.id.btn100k)
-        val btnSelesaikan = dialogView.findViewById<Button>(R.id.btnSelesaikanTransaksi)
-        val progressCheckout = dialogView.findViewById<ProgressBar>(R.id.progressCheckout)
-        val tvCheckoutProgress = dialogView.findViewById<TextView>(R.id.tvCheckoutProgress)
-        val tvQrisNominal = dialogView.findViewById<TextView>(R.id.tvQrisNominal)
-
-        tvTotal.text = binding.tvTotal.text
-        tvQrisNominal.text = "Nominal QRIS: ${binding.tvTotal.text}"
-
-        var isTunai = true
-
-        btnTunai.setOnClickListener {
-            isTunai = true
-            btnTunai.setBackgroundColor(ContextCompat.getColor(this, R.color.matcha_green))
-            btnTunai.setTextColor(ContextCompat.getColor(this, R.color.white))
-            btnQris.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            btnQris.setTextColor(ContextCompat.getColor(this, R.color.matcha_text))
-            layoutTunai.isVisible = true
-            layoutQris.isVisible = false
+        val totalAmount = cartItems.sumOf { it.unitPrice * it.quantity }
+        val totalLabel = dialogView.findViewById<TextView>(R.id.tvCashTotal)
+        val cashDetails = dialogView.findViewById<LinearLayout>(R.id.cashPaymentDetails)
+        val cashInput = dialogView.findViewById<EditText>(R.id.etCashReceived)
+        val changeAmount = dialogView.findViewById<TextView>(R.id.tvChangeAmount)
+        val errorMessage = dialogView.findViewById<TextView>(R.id.tvPaymentError)
+        val cashRadio = dialogView.findViewById<android.widget.RadioButton>(R.id.rbCash)
+        val qrisRadio = dialogView.findViewById<android.widget.RadioButton>(R.id.rbQris)
+        val confirmButton = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnConfirmPayment)
+        val formatRupiah: (Double) -> String = { value ->
+            "Rp ${String.format("%,.0f", value).replace(',', '.')}"
         }
 
-        btnQris.setOnClickListener {
-            isTunai = false
-            btnQris.setBackgroundColor(ContextCompat.getColor(this, R.color.matcha_green))
-            btnQris.setTextColor(ContextCompat.getColor(this, R.color.white))
-            btnTunai.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            btnTunai.setTextColor(ContextCompat.getColor(this, R.color.matcha_text))
-            layoutTunai.isVisible = false
-            layoutQris.isVisible = true
+        totalLabel.text = formatRupiah(totalAmount)
+
+        fun parseCash(): Double? =
+            cashInput.text.toString().filter { it.isDigit() }.toDoubleOrNull()
+
+        fun updateCashSummary() {
+            val received = parseCash()
+            val change = (received ?: 0.0) - totalAmount
+            changeAmount.text = if (change >= 0) formatRupiah(change) else "Kurang ${formatRupiah(-change)}"
+            changeAmount.setTextColor(
+                getColor(if (change >= 0) R.color.online_text else R.color.matcha_error)
+            )
         }
 
-        etUangDiterima.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val input = s.toString().toDoubleOrNull() ?: 0.0
-                val currentTotal = binding.tvTotal.text.toString()
-                    .replace("IDR ", "").replace(".", "").toDoubleOrNull() ?: 0.0
-                val change = input - currentTotal
-                tvKembalian.text = if (change >= 0) String.format("IDR %,.0f", change).replace(',', '.') else "Kurang"
+        cashInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                errorMessage.isVisible = false
+                updateCashSummary()
             }
-            override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        btnPas.setOnClickListener {
-            val currentTotal = binding.tvTotal.text.toString()
-                .replace("IDR ", "").replace(".", "").toDoubleOrNull() ?: 0.0
-            etUangDiterima.setText(currentTotal.toInt().toString())
+        dialogView.findViewById<TextView>(R.id.btnClosePayment).setOnClickListener { dialog.dismiss() }
+        dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnCashExact)
+            .setOnClickListener {
+                cashInput.setText(totalAmount.toInt().toString())
+                cashInput.setSelection(cashInput.text.length)
+            }
+        dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnCash50000)
+            .setOnClickListener {
+                cashInput.setText("50000")
+                cashInput.setSelection(cashInput.text.length)
+            }
+        dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnCash100000)
+            .setOnClickListener {
+                cashInput.setText("100000")
+                cashInput.setSelection(cashInput.text.length)
+            }
+
+        cashRadio.setOnCheckedChangeListener { _, checked ->
+            cashDetails.isVisible = checked
+            confirmButton.text =
+                if (checked) "Selesaikan Transaksi" else "Lanjut ke Pembayaran QRIS"
         }
-        btn50k.setOnClickListener { etUangDiterima.setText("50000") }
-        btn100k.setOnClickListener { etUangDiterima.setText("100000") }
+        qrisRadio.setOnCheckedChangeListener { _, checked ->
+            cashDetails.isVisible = !checked
+            confirmButton.text =
+                if (checked) "Lanjut ke Pembayaran QRIS" else "Selesaikan Transaksi"
+        }
 
-        var checkoutInProgress = false
-        btnSelesaikan.setOnClickListener {
-            if (checkoutInProgress) return@setOnClickListener
-
-            val metode = if (isTunai) "tunai" else "qris"
-            if (cartItems.isEmpty()) {
-                showCheckoutValidationError("Keranjang masih kosong.")
+        confirmButton.setOnClickListener {
+            val isTunai = cashRadio.isChecked
+            val received = if (isTunai) parseCash() else null
+            if (isTunai && (received == null || received < totalAmount)) {
+                errorMessage.text = "Uang yang diterima belum mencukupi."
+                errorMessage.isVisible = true
                 return@setOnClickListener
             }
-            val detailTrx = cartItems.joinToString(", ") {
-                "${it.quantity}x ${it.menu.namaMenu}"
+
+            if (!isTunai) {
+                confirmButton.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        val checkoutRequest = CheckoutRequest(
+                                items = cartItems.map {
+                                    CheckoutItem(it.menu.idMenu, it.cupId, it.quantity)
+                                },
+                                metodeBayar = "qris"
+                            )
+                        val response = RetrofitClient.api.checkout(
+                            TransactionEncryption.encryptJson(checkoutRequest)
+                        ).data
+                        val redirectUrl = response.redirectUrl
+                        val orderId = response.orderId
+                        if (!redirectUrl.isNullOrEmpty() && !orderId.isNullOrEmpty()) {
+                            dialog.dismiss()
+                            val intent = Intent(
+                                this@MainActivity,
+                                PaymentWebViewActivity::class.java
+                            ).apply {
+                                putExtra(PaymentWebViewActivity.EXTRA_REDIRECT_URL, redirectUrl)
+                                putExtra(PaymentWebViewActivity.EXTRA_ORDER_ID, orderId)
+                            }
+                            paymentLauncher.launch(intent)
+                        } else {
+                            confirmButton.isEnabled = true
+                            errorMessage.text = "Gagal mendapatkan halaman pembayaran QRIS."
+                            errorMessage.isVisible = true
+                        }
+                    } catch (exception: Exception) {
+                        Log.e(TAG, "Gagal membuat pembayaran QRIS", exception)
+                        confirmButton.isEnabled = true
+                        errorMessage.text = "Tidak dapat memuat gateway QRIS."
+                        errorMessage.isVisible = true
+                    }
+                }
+                return@setOnClickListener
             }
-            val trxId = "#KK-${(1000000..9999999).random()}"
-            val timeNow = android.text.format.DateFormat.format("dd MMM yyyy, HH:mm", java.util.Date()).toString()
-            val totalAmount = binding.tvTotal.text.toString()
-                .replace("IDR ", "").replace(".", "").toDoubleOrNull() ?: 0.0
-            val uangDiterimaVal = etUangDiterima.text.toString().toDoubleOrNull() ?: totalAmount
+
             val idCabang = TokenManager.idCabang
             val idUser = TokenManager.idUser
-
             if (idCabang <= 0) {
-                showCheckoutValidationError(
-                    "Akun barista belum ditautkan ke cabang. Tambahkan data cabang di database, " +
-                        "lalu isi pengguna.id_cabang dengan ID cabang tersebut."
-                )
+                showCheckoutValidationError("Akun barista belum ditautkan ke cabang.")
                 return@setOnClickListener
             }
             if (idUser <= 0) {
@@ -326,12 +503,20 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            val method = if (isTunai) "tunai" else "qris"
+            val paymentLabel = if (isTunai) "Tunai (Cash)" else "QRIS Scan"
+            val trxId = "#KK-${(1000000..9999999).random()}"
+            val timeNow = android.text.format.DateFormat.format(
+                "dd MMM yyyy, HH:mm",
+                java.util.Date()
+            ).toString()
+            val detailTrx = cartItems.joinToString(", ") { "${it.quantity}x ${it.menu.namaMenu}" }
             val request = TransaksiRequest(
                 idCabang = idCabang.toLong(),
                 idUser = idUser.toLong(),
                 totalBayar = totalAmount,
-                metodeBayar = metode,
-                uangDiterima = if (isTunai) uangDiterimaVal else null,
+                metodeBayar = method,
+                uangDiterima = if (isTunai) received else null,
                 items = cartItems.map { item ->
                     DetailTransaksiRequest(
                         idMenu = item.menu.idMenu.toLong(),
@@ -341,42 +526,32 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             )
-
-            val paymentLabel = if (isTunai) "Tunai (Cash)" else "QRIS Scan"
             val pendingTransaction = PendingTransaction(
                 trxId = trxId,
                 request = request,
                 failedDatabases = TransactionDatabase.values().toList()
             )
 
-            checkoutInProgress = true
-            btnSelesaikan.isEnabled = false
-            progressCheckout.progress = 0
-            tvCheckoutProgress.text = "Menyimpan transaksi: 0%"
-            progressCheckout.isVisible = true
-            tvCheckoutProgress.isVisible = true
+            confirmButton.isEnabled = false
             dialog.setCancelable(false)
             dialog.setCanceledOnTouchOutside(false)
-
             lifecycleScope.launch {
                 try {
-                    val result = TransactionSyncRepository.synchronize(pendingTransaction) { progress ->
-                        progressCheckout.progress = progress
-                        tvCheckoutProgress.text = "Menyimpan transaksi: $progress%"
-                    }
+                    val result = TransactionSyncRepository.synchronize(pendingTransaction) {}
                     TransactionRepository.addTransaction(
                         TransactionRecord(trxId, detailTrx, totalAmount, paymentLabel, timeNow)
                     )
                     dialog.dismiss()
                     cartItems.clear()
                     binding.layoutCart.isVisible = false
-                    showTransactionSyncResult(result, paymentLabel, binding.tvTotal.text.toString())
+                    updateCartUI()
+                    showTransactionSyncResult(result, paymentLabel, formatRupiah(totalAmount))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
                     Log.e(TAG, "Gagal menyimpan transaksi", exception)
                     dialog.dismiss()
-                    showSyncError(exception.message ?: "Terjadi kesalahan yang tidak diketahui")
+                    showSyncError("Transaksi belum berhasil disimpan. Silakan coba lagi.")
                 }
             }
         }
@@ -405,9 +580,6 @@ class MainActivity : AppCompatActivity() {
         val succeededNames = TransactionDatabase.values()
             .filterNot { it in result.failedDatabases }
             .joinToString { it.displayName }
-        val failureDetails = result.errors.entries.joinToString("\n") { (database, message) ->
-            "${database.displayName}: $message"
-        }
         val title = if (result.failedDatabases.size == TransactionDatabase.values().size) {
             "Transaksi gagal"
         } else {
@@ -422,7 +594,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(
-                "Transaksi ${result.trxId}. $status\n${failureDetails}\nKegagalan sudah dicatat dan dapat dicoba lagi."
+                "Transaksi ${result.trxId}. $status\nTransaksi dicatat untuk dicoba lagi."
             )
             .setPositiveButton("Coba lagi") { _, _ ->
                 val pending = TransactionSyncRepository.pendingTransactions()
@@ -455,7 +627,7 @@ class MainActivity : AppCompatActivity() {
             } catch (exception: Exception) {
                 Log.e(TAG, "Gagal mencoba ulang transaksi ${pending.trxId}", exception)
                 progressDialog.dialog.dismiss()
-                showSyncError(exception.message ?: "Terjadi kesalahan yang tidak diketahui")
+                showSyncError("Transaksi belum berhasil disimpan. Silakan coba lagi.")
             }
         }
     }
@@ -518,7 +690,7 @@ class MainActivity : AppCompatActivity() {
             } catch (exception: Exception) {
                 Log.e(TAG, "Gagal mencoba ulang transaksi tertunda", exception)
                 progressDialog.dialog.dismiss()
-                showSyncError(exception.message ?: "Terjadi kesalahan yang tidak diketahui")
+                showSyncError("Transaksi belum berhasil disimpan. Silakan coba lagi.")
             }
         }
     }

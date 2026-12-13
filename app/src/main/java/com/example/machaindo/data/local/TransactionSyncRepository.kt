@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.example.machaindo.data.model.TransaksiRequest
 import com.example.machaindo.data.remote.FirebaseRealtimeHelper
+import com.example.machaindo.util.TransactionEncryption
 import com.example.machaindo.data.remote.RetrofitClient
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
@@ -68,17 +69,10 @@ object TransactionSyncRepository {
                     val error = try {
                         when (database) {
                             TransactionDatabase.MYSQL -> {
-                                val response = RetrofitClient.api.submitCheckout(transaction.request)
+                                val encryptedRequest = TransactionEncryption.encryptJson(transaction.request)
+                                val response = RetrofitClient.api.submitCheckout(encryptedRequest)
                                 if (!response.isSuccessful || response.body()?.success != true) {
-                                    val errorBody = response.errorBody()?.string()
-                                    val errorDetails = errorBody
-                                        ?.takeIf { it.isNotBlank() }
-                                        ?.let { ": $it" }
-                                        .orEmpty()
-                                    throw IOException(
-                                        response.body()?.message
-                                            ?: "HTTP ${response.code()} ${response.message()}$errorDetails"
-                                    )
+                                    throw IOException("Gagal menyimpan transaksi ke server.")
                                 }
                             }
                             TransactionDatabase.FIREBASE ->

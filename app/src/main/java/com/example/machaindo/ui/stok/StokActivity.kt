@@ -6,6 +6,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.machaindo.BottomNavigationCoordinator
+import com.example.machaindo.R
 import com.example.machaindo.data.remote.RetrofitClient
 import com.example.machaindo.databinding.ActivityStokBinding
 import com.example.machaindo.ui.rekap.RekapActivity
@@ -26,6 +28,7 @@ class StokActivity : AppCompatActivity() {
         binding.rvStok.adapter = adapter
 
         binding.btnBackToKasir.setOnClickListener { finish() }
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_stok)
         binding.btnRekapShortcut.setOnClickListener {
             startActivity(Intent(this, RekapActivity::class.java))
         }

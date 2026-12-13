@@ -1,6 +1,7 @@
 package com.example.machaindo.data.remote
 
 import com.example.machaindo.data.model.TransaksiRequest
+import com.example.machaindo.util.TransactionEncryption
 import com.google.firebase.database.FirebaseDatabase
 import kotlinx.coroutines.tasks.await
 
@@ -9,7 +10,7 @@ object FirebaseRealtimeHelper {
         "https://matcha-indonesia-default-rtdb.firebaseio.com"
 
     suspend fun insert(trxId: String, request: TransaksiRequest) {
-        val payload = mapOf(
+        val plaintext = mapOf(
             "id_tran" to trxId,
             "id_cabang" to request.idCabang,
             "id_user" to request.idUser,
@@ -25,6 +26,7 @@ object FirebaseRealtimeHelper {
                 )
             }
         )
+        val payload = TransactionEncryption.encryptJson(plaintext)
 
         FirebaseDatabase.getInstance(DATABASE_URL)
             .getReference("transaksi")

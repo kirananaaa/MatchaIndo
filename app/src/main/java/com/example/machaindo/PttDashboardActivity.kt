@@ -55,7 +55,7 @@ class PttDashboardActivity : ComponentActivity() {
 
         binding.btnLogout.setOnClickListener { confirmLogout() }
         binding.btnRefreshDashboard.setOnClickListener { loadDashboard() }
-        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_dashboard)
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_kasir)
     }
 
     override fun onResume() {

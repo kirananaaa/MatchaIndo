@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import com.example.machaindo.BottomNavigationCoordinator
 import com.example.machaindo.LoginActivity
 import com.example.machaindo.MainActivity
 import com.example.machaindo.R
@@ -132,22 +133,11 @@ class AbsensiActivity : AppCompatActivity() {
             }
         }
 
-        // Bottom Navigation
-        findViewById<android.view.View>(R.id.navKasir).setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-        }
-        findViewById<android.view.View>(R.id.navStok).setOnClickListener {
-            startActivity(Intent(this, StokActivity::class.java))
-            finish()
-        }
-        findViewById<android.view.View>(R.id.navLogout).setOnClickListener {
-            TokenManager.clear()
-            val intent = Intent(this, LoginActivity::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            startActivity(intent)
-            finish()
-        }
+        BottomNavigationCoordinator.bind(
+            this,
+            findViewById(R.id.bottomNavigation),
+            R.id.nav_absensi
+        )
 
         muatStatus()
     }

@@ -18,6 +18,7 @@ import com.example.machaindo.data.model.CheckoutResponse
 import com.example.machaindo.data.model.PaymentStatusResponse
 import com.example.machaindo.data.model.TransactionHistoryResponse
 import com.example.machaindo.data.model.MobileDashboardResponse
+import com.example.machaindo.util.EncryptedPayload
 import com.google.gson.JsonElement
 import retrofit2.http.GET
 import retrofit2.Response
@@ -54,7 +55,7 @@ interface ApiService {
 
     // --- Transaksi Checkout ---
     @POST("transaksi/checkout")
-    suspend fun submitCheckout(@Body request: TransaksiRequest): Response<TransaksiResponse>
+    suspend fun submitCheckout(@Body request: EncryptedPayload): Response<TransaksiResponse>
 
     // --- Absensi ---
     @GET("absensi/hari-ini")
@@ -80,7 +81,7 @@ interface ApiService {
     ): UpdateStockResponse
 
     @POST("transaksi/checkout")
-    suspend fun checkout(@Body body: CheckoutRequest): CheckoutResponse
+    suspend fun checkout(@Body body: EncryptedPayload): CheckoutResponse
 
     @GET("transaksi/dashboard")
     suspend fun getDashboard(): MobileDashboardResponse

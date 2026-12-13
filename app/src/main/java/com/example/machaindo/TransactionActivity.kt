@@ -28,6 +28,7 @@ import com.example.machaindo.ui.menu.MenuAdapter
 import com.example.machaindo.databinding.ActivityTransactionBinding
 import com.example.machaindo.data.remote.RetrofitClient
 import com.example.machaindo.util.RupiahInputFormatter
+import com.example.machaindo.util.TransactionEncryption
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.text.NumberFormat
@@ -65,8 +66,14 @@ class TransactionActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityTransactionBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_transaction)
-        binding.rvMenus.layoutManager = GridLayoutManager(this, 2)
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_kasir)
+        val widthDp = resources.configuration.screenWidthDp
+        val spanCount = when {
+            widthDp >= 720 -> 4
+            widthDp >= 600 -> 3
+            else -> 2
+        }
+        binding.rvMenus.layoutManager = GridLayoutManager(this, spanCount)
         binding.rvMenus.adapter = menuAdapter
         binding.btnBack.setOnClickListener { finish() }
         binding.btnCheckout.setOnClickListener { beginCheckout() }
@@ -466,7 +473,9 @@ class TransactionActivity : ComponentActivity() {
         )
         lifecycleScope.launch {
             try {
-                val result = RetrofitClient.api.checkout(request).data
+                val result = RetrofitClient.api.checkout(
+                    TransactionEncryption.encryptJson(request)
+                ).data
 
                 if (method == "qris") {
                     val redirectUrl = result.redirectUrl
@@ -497,12 +506,10 @@ class TransactionActivity : ComponentActivity() {
                         .show()
                 }
             } catch (error: HttpException) {
-                val rawError = error.response()?.errorBody()?.string()
-                Log.e("TransactionActivity", "Checkout HTTP error ${error.code()}: $rawError")
-                val detailMsg = rawError?.takeIf { it.isNotBlank() } ?: "Periksa stok cup dan pembayaran."
+                Log.e("TransactionActivity", "Checkout HTTP error ${error.code()}")
                 Toast.makeText(
                     this@TransactionActivity,
-                    "Checkout gagal (${error.code()}): $detailMsg",
+                    "Transaksi belum berhasil disimpan. Silakan coba lagi.",
                     Toast.LENGTH_LONG
                 ).show()
             } catch (error: Exception) {

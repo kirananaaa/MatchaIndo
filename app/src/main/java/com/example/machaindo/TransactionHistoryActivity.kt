@@ -33,7 +33,7 @@ class TransactionHistoryActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityTransactionHistoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_history)
+        BottomNavigationCoordinator.bind(this, binding.bottomNavigation, R.id.nav_riwayat)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnRefresh.setOnClickListener { loadHistory() }
         binding.chipGroupDate.setOnCheckedStateChangeListener { _, _ -> renderHistory() }
